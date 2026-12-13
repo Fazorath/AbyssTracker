@@ -69,8 +69,37 @@ class PocketOverlayTest(unittest.TestCase):
         self.assertIn("+44.5", pocket.message.cget("text"))
         self.assertEqual(page.cargo_before.get(), "1044.5")  # ready for the next run
 
+    def test_logs_the_first_run_of_a_session_from_a_typed_cargo_before(self):
+        pocket = self.enter()
+        self.assertEqual(pocket.before.get(), "")
+        pocket.toggle_btn.invoke()
+        self.app.pages["abyss"].timer.elapsed_before = 5 * 60
+        pocket.before.insert(0, "100")
+        pocket.amount.insert(0, "150")
+        pocket.log_btn.invoke()
+        (run,) = self.tracker.runs(self.session)
+        self.assertEqual((run.cargo_before, run.cargo_after, run.profit), (100, 150, 50))
+        self.assertEqual(pocket.before.get(), "150")  # prefilled for the next run
+
+    def test_a_blank_cargo_before_gets_a_pocket_specific_error(self):
+        pocket = self.enter()
+        pocket.toggle_btn.invoke()
+        pocket.amount.insert(0, "150")
+        pocket.log_btn.invoke()
+        self.assertEqual(self.tracker.runs(self.session), [])
+        self.assertIn("Cargo before", pocket.message.cget("text"))
+        self.assertIn("expand", pocket.message.cget("text"))
+
+    def test_the_incursion_tab_has_no_cargo_before_field(self):
+        self.tracker.start_session(INCURSION)
+        self.app.pages["incursion"].resume()
+        pocket = self.enter()
+        pocket.tabs[INCURSION].invoke()
+        self.assertFalse(pocket.before_box.winfo_manager())
+
     def test_logging_without_the_timer_explains_and_logs_nothing(self):
         pocket = self.enter()
+        pocket.before.insert(0, "1000")
         pocket.amount.insert(0, "1100")
         pocket.log_btn.invoke()
         self.assertEqual(self.tracker.runs(self.session), [])

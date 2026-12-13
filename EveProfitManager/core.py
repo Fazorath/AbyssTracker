@@ -287,7 +287,7 @@ class Tracker:
         Returns:
             Run: The recorded run.
         """
-        _require_finite(cargo_before, cargo_after)
+        _require_cargo(cargo_before, cargo_after)
         _require_time_left(time_left)
         with self.db:
             cur = self.db.execute(
@@ -387,7 +387,7 @@ class Tracker:
         and no other run changes.
 
         Args:
-            run_id (int): Old wallet run (wallet after set, no cargo values) to change.
+            run_id (int): Abyss run with no cargo values (old wallet or imported) to change.
             profit (float): Corrected profit in millions.
             minutes (float): Corrected run time.
 
@@ -397,8 +397,9 @@ class Tracker:
         _require_finite(profit)
         _require_minutes(minutes)
         run = self.run(run_id)
-        if run is None or run.isk_after is None or run.cargo_after is not None:
-            raise ValueError("Only old wallet runs have a profit to correct this way")
+        if (run is None or run.cargo_after is not None
+                or self.session(run.session_id).kind != ABYSS):
+            raise ValueError("Only old abyss runs have a profit to correct this way")
         with self.db:
             self.db.execute("UPDATE runs SET profit = ?, minutes = ? WHERE id = ?", (profit, minutes, run_id))
         return self.run(run_id)
@@ -417,7 +418,7 @@ class Tracker:
         Returns:
             Run: The updated run.
         """
-        _require_finite(cargo_before, cargo_after)
+        _require_cargo(cargo_before, cargo_after)
         _require_time_left(time_left)
         run = self.run(run_id)
         if run is None or run.cargo_after is None:
@@ -658,6 +659,12 @@ def _match(pattern, text, convert, default):
 def _require_finite(*values):
     if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in values):
         raise ValueError("Amounts and times must be real numbers")
+
+
+def _require_cargo(*values):
+    _require_finite(*values)
+    if any(v < 0 for v in values):
+        raise ValueError("Cargo value can't be negative")
 
 
 def _require_minutes(minutes):

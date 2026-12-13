@@ -161,6 +161,23 @@ class TrackerTest(unittest.TestCase):
         for unchanged in (run, cargo, site):
             self.assertEqual(self.tracker.run(unchanged.id), unchanged)
 
+    def test_editing_an_imported_abyss_run_with_no_wallet_or_cargo(self):
+        sid = self.tracker.start_session(ABYSS)
+        run = self.tracker._add_run(sid, 30, 10, None)
+        edited = self.tracker.edit_wallet_run(run.id, 35, 12)
+        self.assertEqual((edited.profit, edited.minutes), (35, 12))
+
+    def test_negative_cargo_is_rejected_when_logging_and_editing(self):
+        sid = self.tracker.start_session(ABYSS)
+        run = self.tracker.log_cargo_run(sid, 10, 25, time_left=5)
+        for before, after in ((-1, 25), (10, -25)):
+            with self.assertRaisesRegex(ValueError, "negative"):
+                self.tracker.log_cargo_run(sid, before, after, time_left=5)
+            with self.assertRaisesRegex(ValueError, "negative"):
+                self.tracker.edit_cargo_run(run.id, before, after, time_left=5)
+        self.assertEqual(self.tracker.runs(sid), [run])
+        self.assertEqual(self.tracker.log_cargo_run(sid, 0, 0, time_left=5).profit, 0)
+
     def test_editing_a_cargo_run_recomputes_its_profit_and_minutes(self):
         sid = self.tracker.start_session(ABYSS)
         typo = self.tracker.log_cargo_run(sid, 100, 1310, time_left=5)  # meant 131

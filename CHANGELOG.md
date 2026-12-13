@@ -28,6 +28,9 @@ much you made per hour.
 Incursion modules Try again prompt has been updated to use 0 and 1 as well as added
 an incursion ran counter like in the abyss module to keep track.
 
+## 12/13/26
+Pocket mode has a Cargo before field, so it can log a session's first run. Imported abyss runs can be edited. Negative cargo values are rejected.
+
 ## 10/23/26
 Desktop UI built with CustomTkinter (`gui.py`): live session stats, a built-in abyssal timer, ISK/hour and a
 history page with a chart. Tracking logic moved into `core.py` and now saves every run to SQLite instead of

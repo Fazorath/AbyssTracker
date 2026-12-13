@@ -154,6 +154,16 @@ class AbyssCargoFormTest(unittest.TestCase):
         dialog.save()
         self.assertEqual((self.tracker.run(run.id).profit, self.tracker.run(run.id).isk_after), (35, 1030))
 
+    def test_an_imported_run_with_no_cargo_or_wallet_edits_and_saves(self):
+        sid = self.tracker.start_session(ABYSS, weather="Gamma", tier=2)
+        run = self.tracker._add_run(sid, 30, 10, None)
+        self.open_app()
+        dialog = self.open_edit(run)
+        self.gui.set_entry(dialog.entries[0], "35")
+        dialog.save()
+        self.assertEqual(self.tracker.run(run.id).profit, 35)
+        self.assertEqual(dialog.message.cget("text"), "")
+
     def test_settings_copy_no_longer_asks_for_the_wallet_for_abyssal_runs(self):
         self.open_app()
         copy = " ".join(self.texts(self.app.pages["settings"]))
