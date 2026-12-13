@@ -154,9 +154,11 @@ them to a release. The app icon is drawn by `make_icon.py`; files in `assets/` a
 
 Run the tests:
 ```bash
+python -m venv .venv && .venv/bin/pip install -r requirements.txt
 cd EveProfitManager
-python -m unittest discover
+../.venv/bin/python -m unittest discover
 ```
+The tests mock ESI and sign-in, so they run offline. Tests that drive the GUI skip with a reason when `tkinter` or `customtkinter` is missing, or when there is no display, so the run still passes on a headless host. `tkinter` comes from the OS package (`python3-tk` on Debian/Ubuntu), not from pip. CI runs the full suite.
 
 ## Contributing
 Contributions are welcome! If you find any bugs or have suggestions for improvements, please open an issue or submit a pull request.

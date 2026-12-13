@@ -1,13 +1,22 @@
 import os
 import tempfile
-import tkinter
 import unittest
 from unittest import mock
 
 from core import ABYSS, Tracker
 from theme import load_fonts
 
+try:
+    import customtkinter  # noqa: F401
+    import tkinter
+    import tkinter.font  # noqa: F401
+except ImportError:  # no tkinter/customtkinter on this host (headless Linux)
+    tkinter = None
+NEEDS_GUI = unittest.skipUnless(tkinter, "tkinter and customtkinter are not installed")
 
+
+
+@NEEDS_GUI
 class AbyssCargoFormTest(unittest.TestCase):
     """Drives the Abyss page's start and log forms by hand, signed out, as a user would."""
 

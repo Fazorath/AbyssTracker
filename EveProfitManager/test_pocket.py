@@ -1,12 +1,21 @@
 import os
 import tempfile
-import tkinter
 import unittest
 
 from core import ABYSS, INCURSION, Tracker
 from theme import load_fonts
 
+try:
+    import customtkinter  # noqa: F401
+    import tkinter
+    import tkinter.font  # noqa: F401
+except ImportError:  # no tkinter/customtkinter on this host (headless Linux)
+    tkinter = None
+NEEDS_GUI = unittest.skipUnless(tkinter, "tkinter and customtkinter are not installed")
 
+
+
+@NEEDS_GUI
 class PocketOverlayTest(unittest.TestCase):
     """Drives the pocket overlay through its buttons, as a user would."""
 

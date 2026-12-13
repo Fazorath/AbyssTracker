@@ -1,13 +1,22 @@
 import os
 import tempfile
-import tkinter
 import unittest
 from unittest import mock
 
 from core import ABYSS, Tracker
 from theme import load_fonts
 
+try:
+    import customtkinter  # noqa: F401
+    import tkinter
+    import tkinter.font  # noqa: F401
+except ImportError:  # no tkinter/customtkinter on this host (headless Linux)
+    tkinter = None
+NEEDS_GUI = unittest.skipUnless(tkinter, "tkinter and customtkinter are not installed")
 
+
+
+@NEEDS_GUI
 class AbyssDetectionTest(unittest.TestCase):
     """Feeds location readings to the Abyss page and checks the timer and prompt."""
 
