@@ -1,10 +1,17 @@
 import os
-import tkinter
-import tkinter.font
 import unittest
 
 from core import ABYSS, INCURSION, WEATHERS
 from theme import FONT_FAMILY, FONT_FILES, asset_path, load_fonts, theme_for, ui_family
+
+try:
+    import customtkinter  # noqa: F401
+    import tkinter
+    import tkinter.font  # noqa: F401
+except ImportError:  # no tkinter/customtkinter on this host (headless Linux)
+    tkinter = None
+NEEDS_GUI = unittest.skipUnless(tkinter, "tkinter and customtkinter are not installed")
+
 
 
 class ThemeTest(unittest.TestCase):
@@ -49,6 +56,7 @@ class ThemeTest(unittest.TestCase):
         self.assertEqual(ui_family(("Helvetica", "Arial"), "Roboto"), "Roboto")
         self.assertEqual(ui_family((), "Roboto"), "Roboto")
 
+    @NEEDS_GUI
     def test_load_fonts_makes_chakra_petch_available_to_tk(self):
         loaded = load_fonts()
         try:

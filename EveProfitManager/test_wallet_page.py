@@ -1,6 +1,5 @@
 import os
 import tempfile
-import tkinter
 import unittest
 from datetime import datetime
 from types import SimpleNamespace
@@ -12,7 +11,17 @@ from wallet import Wallet
 
 READ_AT = datetime(2026, 10, 25, 18, 40).timestamp()
 
+try:
+    import customtkinter  # noqa: F401
+    import tkinter
+    import tkinter.font  # noqa: F401
+except ImportError:  # no tkinter/customtkinter on this host (headless Linux)
+    tkinter = None
+NEEDS_GUI = unittest.skipUnless(tkinter, "tkinter and customtkinter are not installed")
 
+
+
+@NEEDS_GUI
 class AbyssWalletStatTest(unittest.TestCase):
     """Drives the Abyss page with a mocked account and wallet reader and checks the read-only Wallet stat."""
 
