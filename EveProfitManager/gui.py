@@ -734,7 +734,7 @@ class SessionPage(Painter, ctk.CTkFrame):
         Returns the run, or raises ValueError and leaves this page's form as it was.
         """
         before = self.pocket_before()
-        if before is not None and not before_text.strip():
+        if before is not None and not (before_text or "").strip():
             raise ValueError("Enter Cargo before, or expand to type it.")
         if self.timer.value_minutes() is None:
             raise ValueError("Start the timer first, or expand to type the time.")
@@ -1982,7 +1982,7 @@ class PocketOverlay(Painter, ctk.CTkToplevel):
     def hand_back(self):
         """Give the page a value typed here but not logged, before the full window returns."""
         before = self.page.pocket_before()
-        if before is not None and self.before.get():
+        if before is not None:
             set_entry(before, self.before.get())
         if self.amount.get():
             set_entry(self.page.pocket_fields()[0], self.amount.get())
