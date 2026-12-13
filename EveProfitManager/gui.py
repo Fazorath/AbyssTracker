@@ -634,6 +634,7 @@ class SessionPage(Painter, ctk.CTkFrame):
     def after_log(self): ...
     def edit_fields(self, run): return []
     def save_edit(self, run, *values): ...
+    def pocket_before(self): return None  # entry for the overlay's optional first field
     def pocket_fields(self): return None, None  # (entry the overlay's field fills, time entry it leaves blank)
 
     # --- shared behaviour -------------------------------------------------
@@ -726,23 +727,30 @@ class SessionPage(Painter, ctk.CTkFrame):
         self.app.refresh()
         return run
 
-    def pocket_log(self, amount_text):
+    def pocket_log(self, amount_text, before_text=None):
         """
-        Log from the pocket overlay: its one field fills this page's and the time comes from the timer.
+        Log from the pocket overlay: its fields fill this page's and the time comes from the timer.
 
         Returns the run, or raises ValueError and leaves this page's form as it was.
         """
+        before = self.pocket_before()
+        if before is not None and not before_text.strip():
+            raise ValueError("Enter Cargo before, or expand to type it.")
         if self.timer.value_minutes() is None:
             raise ValueError("Start the timer first, or expand to type the time.")
         amount, minutes = self.pocket_fields()
-        typed = amount.get(), minutes.get()
+        typed = amount.get(), minutes.get(), before.get() if before is not None else None
         set_entry(amount, amount_text)
         set_entry(minutes, "")
+        if before is not None:
+            set_entry(before, before_text)
         try:
             return self.submit()
         except ValueError:
             set_entry(amount, typed[0])
             set_entry(minutes, typed[1])
+            if before is not None:
+                set_entry(before, typed[2])
             raise
 
     def timer_or(self, entry, field):
@@ -1001,6 +1009,9 @@ class AbyssPage(SessionPage):
 
     def first_entry(self):
         return self.cargo_after if self.cargo_before.get().strip() else self.cargo_before
+
+    def pocket_before(self):
+        return self.cargo_before
 
     def pocket_fields(self):
         return self.cargo_after, self.time_left
@@ -1816,6 +1827,14 @@ class PocketOverlay(Painter, ctk.CTkToplevel):
         self.live = ctk.CTkFrame(body, fg_color="transparent")
         form = self.paint(ctk.CTkFrame(self.live, corner_radius=16), fg_color="panel")
         form.pack(fill="x", pady=(12, 0))
+        self.before_box = ctk.CTkFrame(form, fg_color="transparent")  # shown for abyss only
+        self.paint(ctk.CTkLabel(self.before_box, text="Cargo before (M)", font=font(12), height=18),
+                   text_color="soft").pack(anchor="w", padx=14, pady=(12, 0))
+        self.before = self.paint(ctk.CTkEntry(self.before_box, height=46, font=font(20, "bold"), text_color=INK,
+                                              placeholder_text="million ISK"),
+                                 fg_color="bg", border_color="line")
+        self.before.pack(fill="x", padx=14, pady=(4, 0))
+        self.before.bind("<Return>", lambda _e: self.log())
         self.amount_label = self.paint(ctk.CTkLabel(form, text="", font=font(12), height=18), text_color="soft")
         self.amount_label.pack(anchor="w", padx=14, pady=(12, 0))
         self.amount = self.paint(ctk.CTkEntry(form, height=46, font=font(20, "bold"), text_color=INK,
@@ -1902,6 +1921,7 @@ class PocketOverlay(Painter, ctk.CTkToplevel):
         self.live.pack(fill="x")
         unit = page.unit.capitalize()
         self.caption.configure(text=f"{unit} {session.runs + 1} · {timer_name}")
+        self._show_before()
         self.amount_label.configure(text=page.pocket_label)
         self.log_btn.configure(text=f"Log {page.unit} · uses timer")
         for (label, value), (text, number, color) in zip(self.stats, (
@@ -1940,7 +1960,7 @@ class PocketOverlay(Painter, ctk.CTkToplevel):
         if self.page.session_id is None:
             return
         try:
-            run = self.page.pocket_log(self.amount.get())
+            run = self.page.pocket_log(self.amount.get(), self.before.get())
         except ValueError as err:
             self.say(str(err), CRITICAL_TEXT)
             return
@@ -1950,9 +1970,20 @@ class PocketOverlay(Painter, ctk.CTkToplevel):
     def _load_amount(self):
         """Copy the page's field, e.g. the incursion payout that stays between sites."""
         set_entry(self.amount, self.page.pocket_fields()[0].get())
+        before = self.page.pocket_before()
+        set_entry(self.before, before.get() if before is not None else "")
+
+    def _show_before(self):
+        if self.page.pocket_before() is None:
+            self.before_box.pack_forget()
+        elif not self.before_box.winfo_manager():
+            self.before_box.pack(fill="x", before=self.amount_label)
 
     def hand_back(self):
         """Give the page a value typed here but not logged, before the full window returns."""
+        before = self.page.pocket_before()
+        if before is not None and self.before.get():
+            set_entry(before, self.before.get())
         if self.amount.get():
             set_entry(self.page.pocket_fields()[0], self.amount.get())
 
