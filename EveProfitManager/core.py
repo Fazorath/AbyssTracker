@@ -404,7 +404,7 @@ class Tracker:
             self.db.execute(
                 "UPDATE runs SET profit = ?, minutes = ?, "
                 "isk_after = CASE WHEN isk_after IS NULL THEN NULL ELSE isk_after + ? END WHERE id = ?",
-                (profit, minutes, profit - run.profit, run_id),
+                (profit, minutes, round(profit - run.profit, 9), run_id),
             )
         return self.run(run_id)
 
@@ -445,7 +445,7 @@ class Tracker:
             self.db.execute(
                 "UPDATE runs SET profit = ?, minutes = ?, "
                 "isk_after = CASE WHEN isk_after IS NULL THEN NULL ELSE isk_after + ? END WHERE id = ?",
-                (profit, minutes, profit - run.profit, run_id),
+                (profit, minutes, round(profit - run.profit, 9), run_id),
             )
         return self.run(run_id)
 

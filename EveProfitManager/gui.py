@@ -770,12 +770,13 @@ class SessionPage(Painter, ctk.CTkFrame):
             return
 
         def save(*values):
+            stale = self.prefill_text()
             edited = self.save_edit(run, *values)
             self.flash(
                 f"Updated to {signed_isk(edited.profit)} in {format_minutes(edited.minutes)}",
                 profit_color(edited.profit),
             )
-            self.runs_changed()
+            self.runs_changed(stale)
 
         EditRunDialog(self, f"Edit {self.unit}", self.edit_fields(run), self.theme, save)
 
@@ -786,15 +787,22 @@ class SessionPage(Painter, ctk.CTkFrame):
             f"Delete this {self.unit}? ({signed_isk(run.profit)} ISK, {format_minutes(run.minutes)})",
             parent=self,
         ):
+            stale = self.prefill_text()
             self.tracker.delete_run(run_id)
-            self.runs_changed()
+            self.runs_changed(stale)
 
-    def runs_changed(self):
-        """A run was edited or deleted: redraw, and let the page re-read what it prefilled from the runs."""
-        self.refresh_prefill()
+    def runs_changed(self, stale_prefill):
+        """A run was edited or deleted: redraw, and re-read what the page prefilled from the runs."""
+        if self.prefill_text() != stale_prefill:  # the latest run changed; leave typed values alone otherwise
+            self.refresh_prefill()
         self.app.refresh()
 
-    def refresh_prefill(self): ...
+    def prefill_text(self):
+        """What this page prefills from its runs now; None when it prefills nothing."""
+        return None
+
+    def refresh_prefill(self):
+        """Override: put the prefilled fields back in step with the runs."""
 
     def signed_in_client(self):
         """The active character's ESI client and None, or None and why there isn't one."""
@@ -916,8 +924,10 @@ class AbyssPage(SessionPage):
     def start_session(self):
         self._wallet = None
         self._wallet_note = "reading wallet..."
+        before = self.session_id
         super().start_session()
-        self.cancel_fetches()
+        if self.session_id != before:
+            self.cancel_fetches()
         self.prefill_cargo_before()
         self.read_wallet()
 
@@ -928,14 +938,25 @@ class AbyssPage(SessionPage):
         self.read_wallet()
 
     def cancel_fetches(self):
-        for gate in self._fetches.values():
+        for which, gate in self._fetches.items():
             gate.cancel()
+            self.say_cargo_note(which, "")
+
+    def end_session(self):
+        super().end_session()
+        if self.session_id is None:
+            self.cancel_fetches()
 
     def prefill_cargo_before(self):
         """Cargo before from the session's latest cargo run, or empty when it has none."""
         set_entry(self.cargo_before, cargo_before_text(self.tracker, self.session_id))
 
+    def prefill_text(self):
+        return cargo_before_text(self.tracker, self.session_id)
+
     def refresh_prefill(self):
+        self._fetches["before"].cancel()
+        self.say_cargo_note("before", "")
         self.prefill_cargo_before()
         if self.app.pocket:
             self.app.pocket.load_before()
