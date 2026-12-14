@@ -442,11 +442,7 @@ class Tracker:
         if run is None or self.session(run.session_id).kind != INCURSION:
             raise ValueError("Only incursion sites have a payout to correct")
         with self.db:
-            self.db.execute(
-                "UPDATE runs SET profit = ?, minutes = ?, "
-                "isk_after = CASE WHEN isk_after IS NULL THEN NULL ELSE isk_after + ? END WHERE id = ?",
-                (profit, minutes, round(profit - run.profit, 9), run_id),
-            )
+            self.db.execute("UPDATE runs SET profit = ?, minutes = ? WHERE id = ?", (profit, minutes, run_id))
         return self.run(run_id)
 
     # --- stats ----------------------------------------------------------
