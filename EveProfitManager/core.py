@@ -383,8 +383,8 @@ class Tracker:
 
     def edit_wallet_run(self, run_id, profit, minutes):
         """
-        Correct an old wallet run's profit or time. Its wallet stays as it was
-        and no other run changes.
+        Correct an old wallet run's profit or time. Its wallet after moves by the
+        change in profit (when it has one) and no other run changes.
 
         Args:
             run_id (int): Abyss run with no cargo values (old wallet or imported) to change.
@@ -401,7 +401,11 @@ class Tracker:
                 or self.session(run.session_id).kind != ABYSS):
             raise ValueError("Only old abyss runs have a profit to correct this way")
         with self.db:
-            self.db.execute("UPDATE runs SET profit = ?, minutes = ? WHERE id = ?", (profit, minutes, run_id))
+            self.db.execute(
+                "UPDATE runs SET profit = ?, minutes = ?, "
+                "isk_after = CASE WHEN isk_after IS NULL THEN NULL ELSE isk_after + ? END WHERE id = ?",
+                (profit, minutes, profit - run.profit, run_id),
+            )
         return self.run(run_id)
 
     def edit_cargo_run(self, run_id, cargo_before, cargo_after, time_left):
@@ -438,7 +442,11 @@ class Tracker:
         if run is None or self.session(run.session_id).kind != INCURSION:
             raise ValueError("Only incursion sites have a payout to correct")
         with self.db:
-            self.db.execute("UPDATE runs SET profit = ?, minutes = ? WHERE id = ?", (profit, minutes, run_id))
+            self.db.execute(
+                "UPDATE runs SET profit = ?, minutes = ?, "
+                "isk_after = CASE WHEN isk_after IS NULL THEN NULL ELSE isk_after + ? END WHERE id = ?",
+                (profit, minutes, profit - run.profit, run_id),
+            )
         return self.run(run_id)
 
     # --- stats ----------------------------------------------------------

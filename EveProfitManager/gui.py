@@ -32,6 +32,7 @@ from clock import read_clock
 from journal import get_incursion_payouts
 from location import AbyssWatcher, get_location
 from cargo import get_cargo
+from prefill import LatestRequest, cargo_before_text
 from wallet import get_wallet
 from account import SIGN_IN_ERRORS, Account
 from theme import NEUTRAL_THEME, asset_path, load_fonts, theme_for, ui_family
@@ -774,7 +775,7 @@ class SessionPage(Painter, ctk.CTkFrame):
                 f"Updated to {signed_isk(edited.profit)} in {format_minutes(edited.minutes)}",
                 profit_color(edited.profit),
             )
-            self.app.refresh()
+            self.runs_changed()
 
         EditRunDialog(self, f"Edit {self.unit}", self.edit_fields(run), self.theme, save)
 
@@ -786,7 +787,14 @@ class SessionPage(Painter, ctk.CTkFrame):
             parent=self,
         ):
             self.tracker.delete_run(run_id)
-            self.app.refresh()
+            self.runs_changed()
+
+    def runs_changed(self):
+        """A run was edited or deleted: redraw, and let the page re-read what it prefilled from the runs."""
+        self.refresh_prefill()
+        self.app.refresh()
+
+    def refresh_prefill(self): ...
 
     def signed_in_client(self):
         """The active character's ESI client and None, or None and why there isn't one."""
@@ -909,18 +917,28 @@ class AbyssPage(SessionPage):
         self._wallet = None
         self._wallet_note = "reading wallet..."
         super().start_session()
+        self.cancel_fetches()
         self.prefill_cargo_before()
         self.read_wallet()
 
     def resume(self):
         super().resume()
+        self.cancel_fetches()
         self.prefill_cargo_before()
         self.read_wallet()
 
+    def cancel_fetches(self):
+        for gate in self._fetches.values():
+            gate.cancel()
+
     def prefill_cargo_before(self):
         """Cargo before from the session's latest cargo run, or empty when it has none."""
-        latest = self.tracker.latest_cargo_after(self.session_id) if self.session_id else None
-        set_entry(self.cargo_before, "" if latest is None else f"{latest:.15g}")
+        set_entry(self.cargo_before, cargo_before_text(self.tracker, self.session_id))
+
+    def refresh_prefill(self):
+        self.prefill_cargo_before()
+        if self.app.pocket:
+            self.app.pocket.load_before()
 
     def build_start_form(self, frame):
         weather, tier = self.tracker.last_filament()
@@ -938,6 +956,7 @@ class AbyssPage(SessionPage):
         self.cargo_before = self.field(frame, 0, "Cargo before (M)", 150, "e.g. 120")
         self.cargo_after = self.field(frame, 1, "Cargo after (M)", 150, "e.g. 164.5")
         self.time_left = self.field(frame, 2, "Time left (min)", 120, "blank = timer")
+        self._fetches = {which: LatestRequest() for which in ("before", "after")}
         self.fetch_buttons = {}
         for column, which in enumerate(("before", "after")):
             button = self.paint(
@@ -963,8 +982,11 @@ class AbyssPage(SessionPage):
             self.say_cargo_note(which, why, problem=True)
             return
         self.say_cargo_note(which, "reading cargo...")
+        token = self._fetches[which].start()
 
         def done(cargo, error):
+            if not self._fetches[which].is_current(token):  # superseded by a newer fetch, or the form moved on
+                return
             if error is not None:
                 self.say_cargo_note(which, str(error), problem=True)
                 return
@@ -1044,6 +1066,7 @@ class AbyssPage(SessionPage):
     def after_log(self):
         self.prefill_cargo_before()
         for which in ("before", "after"):
+            self._fetches[which].cancel()
             self.say_cargo_note(which, "")
         self.cargo_after.delete(0, "end")
         self.time_left.delete(0, "end")
@@ -1970,6 +1993,10 @@ class PocketOverlay(Painter, ctk.CTkToplevel):
     def _load_amount(self):
         """Copy the page's field, e.g. the incursion payout that stays between sites."""
         set_entry(self.amount, self.page.pocket_fields()[0].get())
+        self.load_before()
+
+    def load_before(self):
+        """Copy the page's Cargo before, e.g. after the latest run was deleted or edited."""
         before = self.page.pocket_before()
         set_entry(self.before, before.get() if before is not None else "")
 

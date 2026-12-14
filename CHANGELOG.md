@@ -28,6 +28,9 @@ much you made per hour.
 Incursion modules Try again prompt has been updated to use 0 and 1 as well as added
 an incursion ran counter like in the abyss module to keep track.
 
+## 12/14/26
+Pocket mode's Cargo before follows the latest run after you edit or delete it. A late Fetch from EVE answer no longer overwrites newer values. Editing an old wallet run moves its wallet after by the profit change.
+
 ## 12/13/26
 Pocket mode has a Cargo before field, so it can log a session's first run. Imported abyss runs can be edited. Negative cargo values are rejected.
 

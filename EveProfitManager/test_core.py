@@ -141,7 +141,7 @@ class TrackerTest(unittest.TestCase):
         typo = self.tracker._add_run(sid, 570, 10, 1600)  # meant 30
         last = self.tracker._add_run(sid, -500, 10, 1100)
         edited = self.tracker.edit_wallet_run(typo.id, 30, 16)
-        self.assertEqual((edited.profit, edited.minutes, edited.isk_after), (30, 16, 1600))
+        self.assertEqual((edited.profit, edited.minutes, edited.isk_after), (30, 16, 1060))  # wallet follows the profit
         for run in (first, last):
             self.assertEqual(self.tracker.run(run.id), run)
         session = self.tracker.session(sid)
@@ -165,7 +165,7 @@ class TrackerTest(unittest.TestCase):
         sid = self.tracker.start_session(ABYSS)
         run = self.tracker._add_run(sid, 30, 10, None)
         edited = self.tracker.edit_wallet_run(run.id, 35, 12)
-        self.assertEqual((edited.profit, edited.minutes), (35, 12))
+        self.assertEqual((edited.profit, edited.minutes, edited.isk_after), (35, 12, None))
 
     def test_negative_cargo_is_rejected_when_logging_and_editing(self):
         sid = self.tracker.start_session(ABYSS)
